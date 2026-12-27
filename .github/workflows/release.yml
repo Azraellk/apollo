@@ -1,0 +1,35 @@
+name: Release
+
+# Publishes a release with a ready-to-run zip whenever VERSION has no release yet.
+# To ship an update, raise the number in VERSION.
+on:
+  push:
+    branches: [main]
+
+permissions:
+  contents: write
+
+concurrency: release
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: Zip the setup tool and publish it
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          tag="v$(tr -d '[:space:]' < VERSION)"
+          if gh release view "$tag" >/dev/null 2>&1; then
+            echo "$tag is already released. Raise the number in VERSION to publish a new one."
+            exit 0
+          fi
+          mkdir -p dist/Apollo-Setup
+          cp -r "Install Apollo.cmd" Apollo.ps1 src assets README.md LICENSE dist/Apollo-Setup/
+          (cd dist && zip -r Apollo-Setup.zip Apollo-Setup)
+          gh release create "$tag" dist/Apollo-Setup.zip \
+            --target "$GITHUB_SHA" \
+            --title "Apollo $tag" \
+            --notes "Download **Apollo-Setup.zip**, unzip it and open **Install Apollo.cmd**. Apollo is based on Helium and downloads it from Helium's official releases."
